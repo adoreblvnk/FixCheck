@@ -2,5 +2,6 @@ third_party/
 .DS_Store
 .env
 .env.*
+!.env.example
 __pycache__/
 *.pyc
