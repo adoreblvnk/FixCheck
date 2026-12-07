@@ -23,20 +23,22 @@ Snap a photo of any broken device in your own language to see if it is safe to f
 
 ```mermaid
 flowchart TD
-    U[Device Photo + Multilingual Text/Voice] --> V[Visual Fault & LED Blink Extractor]
+    U[Phone App: Device Photo + Multilingual Input] --> B[Shared FastAPI Backend]
+    B --> V[Visual Fault & LED Blink Extractor]
     V --> M[Adaption Custom Model: gemma-3-4b-it]
     M --> G{Deterministic Safety Guardrails}
-    G -->|Unsafe Battery or Mains| H[Hazard Failsafe: Block DIY & Route Safely]
-    G -->|Safe DIY| D[Itemized BOM + Exa Fair Pricing + x402 Ordering + Guide]
-    G -->|Too Complex e.g. Bricked Router / Hub| K[Kiosk Queue: ESP32 Jig + RUA SO-101 Recovery]
+    G -->|Unsafe Battery or Mains| H[Phone App: Hazard Failsafe & Safe Disposal]
+    G -->|Safe DIY| D[Phone App: Itemized BOM + Exa Pricing + x402 Order]
+    G -->|Too Complex for DIY| Q[Ticket Queue -> Kiosk Dashboard: RUA SO-101 Simulation]
 ```
 
-### Core Components
+### Two Connected Surfaces, One Shared Backend
 
-1. **Adaption Labs Custom Model:** Uses `Adaptive Data` (`Forge` on device manuals and LED blink-code tables, `Expand Your World` for local languages, `Blueprint` for safety failsafes) and `AutoScientist` (`SFT` + `DPO`) to train our own `gemma-3-4b-it` checkpoint, plus a Day 3 `warm_start` pass on Day 2 tester feedback.
-2. **Deterministic Safety Guardrails:** Hardcoded rules verify hazards (swollen Li-ion cells, scorched mains rails) before any repair step renders, removing LLM guesswork on safety boundaries.
-3. **Itemized BOM, Exa Pricing, and `x402` Ordering:** Generates an itemized BOM, pulls real Singapore parts pricing via `Exa`, and executes `x402` agentic checkout to order needed spare parts.
-4. **Kiosk Fix (`rua` + Physical Rig):** Devices an average person cannot fix at home (such as bricked Wi-Fi routers, smart hubs, and Android TV boxes) route to `Hebbian-Robotics/rua` (`SO-101` simulation) synced with a physical ESP32-S3 servo/relay rig on stage that presses the reset pinhole, toggles power, reflashes firmware, and confirms boot via camera.
+1. **Consumer Phone App:** Mobile-first web app used by everyday residents (and our 50+ 5-day testers) to upload device photos in English, Mandarin, Malay, Tamil, or Singlish, view safety status, inspect an itemized BOM with `Exa`-grounded prices, order parts via `x402`, or submit a repair ticket to the nearest kiosk.
+2. **Kiosk Operator Dashboard (`rua` + `SO-101`):** Projector-ready control dashboard connected to the shared `FastAPI` ticket queue. When a phone submits a complex repair ticket, it appears live on the dashboard alongside fault diagnostics, safety flags, and `Hebbian-Robotics/rua`'s `SO-101` 3D simulation executing the recovery sequence.
+3. **Adaption Labs Custom Model:** Uses `Adaptive Data` (`Forge` on device manuals and LED blink-code tables, `Expand Your World` for local languages, `Blueprint` for safety failsafes) and `AutoScientist` (`SFT` + `DPO`) to train our own `gemma-3-4b-it` checkpoint hosted on GCP (`g2-standard-4` L4, with MacBook Air M3 24GB local backup), plus a Day 3 `warm_start` pass on Day 2 tester feedback.
+4. **Deterministic Safety Guardrails:** Hardcoded rules verify hazards (swollen Li-ion cells, scorched mains rails) before any repair step renders, removing LLM guesswork on safety boundaries.
+5. **Itemized BOM, Exa Pricing, and `x402` Ordering:** Generates an itemized BOM, pulls real Singapore parts pricing via `Exa`, and executes a local `x402` HTTP 402 agentic checkout flow (ready to switch to Base Sepolia when wallet keys are added).
 
 ## Sponsor Stack
 
