@@ -1,0 +1,6 @@
+third_party/
+.DS_Store
+.env
+.env.*
+__pycache__/
+*.pyc
