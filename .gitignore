@@ -5,3 +5,5 @@ third_party/
 !.env.example
 __pycache__/
 *.pyc
+.pytest_cache/
+backend/data/
