@@ -2,6 +2,14 @@
 
 > **Short Pitch:** FixCheck pairs agentic multimodal diagnosis & fail-closed safety guardrails with Robot-Use Agents (SO-101) to automate electronics intake, BOM sourcing & hazardous battery swaps.
 
+<p align="center">
+  <a href="https://youtu.be/raYFhc9poGE">
+    <img src="https://img.youtube.com/vi/raYFhc9poGE/maxresdefault.jpg" alt="FixCheck Demo Video" width="760" />
+  </a>
+  <br />
+  <a href="https://youtu.be/raYFhc9poGE">Watch the FixCheck Demo on YouTube</a>
+</p>
+
 ## About the Project
 
 ### The Problem
