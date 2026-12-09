@@ -1,133 +1,155 @@
+from __future__ import annotations
+
 from datetime import datetime
 from enum import Enum
-from typing import List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
 class SafetyStatus(str, Enum):
-    SAFE_DIY = "SAFE_DIY"
-    HAZARD_BLOCKED = "HAZARD_BLOCKED"
-    KIOSK_REQUIRED = "KIOSK_REQUIRED"
+    HAZARD = "HAZARD"
+    SAFE_REPAIR = "SAFE_REPAIR"
+    NEEDS_MORE_INFO = "NEEDS_MORE_INFO"
 
 
 class TicketStatus(str, Enum):
-    QUEUED = "QUEUED"
-    IN_PROGRESS = "IN_PROGRESS"
+    DIAGNOSED = "DIAGNOSED"
+    PARTS_ORDERED = "PARTS_ORDERED"
+    PARTS_READY = "PARTS_READY"
+    REPAIRING = "REPAIRING"
     COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
 
 
-class VisualSignals(BaseModel):
-    filename: Optional[str] = None
-    content_type: Optional[str] = None
-    size_bytes: int = 0
-    detected_leds: List[str] = Field(default_factory=list)
-    visual_hazards: List[str] = Field(default_factory=list)
-    notes: str = ""
+class ManualReference(BaseModel):
+    title: str
+    url: str
+    snippet: str = ""
+    steps: list[str] = Field(default_factory=list)
 
 
-class BOMItem(BaseModel):
-    part_name: str
-    qty: int = 1
-    estimated_sgd: float
-    source_name: str
-    source_url: str
-    in_stock_hint: str = "Check availability"
+class PartListing(BaseModel):
+    title: str
+    vendor: str
+    url: str
+    price_sgd: float | None = None
+    price_text: str = ""
+    snippet: str = ""
 
 
-class DiagnoseResponse(BaseModel):
-    diagnosis_id: str
-    device_summary: str
-    detected_language: str
-    visual_signals: VisualSignals
+class CostComparison(BaseModel):
+    part_cost_sgd: float | None = None
+    replacement_device_sgd: float
+    savings_sgd: float | None = None
+    summary: str
+
+
+class IntakeResponse(BaseModel):
+    intake_id: str
+    transcript: str
+    device_name: str
+    device_model: str
+    fault_summary: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    needs_more_info: bool = False
+    retake_prompt: str | None = None
     safety_status: SafetyStatus
-    safety_flags: List[str] = Field(default_factory=list)
-    safety_message: str
-    steps: List[str] = Field(default_factory=list)
-    bom: List[BOMItem] = Field(default_factory=list)
-    model_source: str
+    safety_flags: list[str] = Field(default_factory=list)
+    recommended_part_name: str = ""
+    recommended_part_number: str = ""
+    manual: ManualReference | None = None
+    part_listings: list[PartListing] = Field(default_factory=list)
+    cost_comparison: CostComparison
+    photo_urls: list[str] = Field(default_factory=list)
+    model_used: str
 
 
-class X402OrderRequest(BaseModel):
-    diagnosis_id: str
-    items: List[BOMItem]
-    client_id: Optional[str] = None
-    buyer_note: Optional[str] = None
-
-
-class X402PaymentRequirement(BaseModel):
-    scheme: str = "exact"
-    network: str
-    asset: str
-    amount_usdc: str
-    amount_sgd: float
-    pay_to: str
-    facilitator_url: str
-    resource: str
-    description: str
-
-
-class X402OrderResponse(BaseModel):
-    order_id: str
-    diagnosis_id: str
-    status: str
-    total_sgd: float
-    total_usdc: str
-    tx_reference: str
-    items: List[BOMItem]
-    created_at: datetime
-
-
-class TicketCreateRequest(BaseModel):
-    diagnosis_id: str
-    device_summary: str
-    detected_language: str = "en"
-    safety_status: SafetyStatus = SafetyStatus.KIOSK_REQUIRED
-    safety_flags: List[str] = Field(default_factory=list)
-    client_id: Optional[str] = None
-    customer_contact: Optional[str] = None
-    user_notes: Optional[str] = None
-    kiosk_location: str = "HackRift Main Kiosk (SO-101)"
-
-
-class TicketUpdateRequest(BaseModel):
-    status: TicketStatus
-    operator_note: Optional[str] = None
+class RepairSummary(BaseModel):
+    summary: str
+    before_photo_url: str | None = None
+    after_photo_url: str | None = None
+    actions_count: int = 0
+    run_id: str | None = None
+    completed_at: datetime
 
 
 class Ticket(BaseModel):
     ticket_id: str
-    diagnosis_id: str
-    device_summary: str
-    detected_language: str
+    intake_id: str
+    device_name: str
+    device_model: str
+    fault_summary: str
     safety_status: SafetyStatus
-    safety_flags: List[str] = Field(default_factory=list)
-    client_id: Optional[str] = None
-    customer_contact: Optional[str] = None
-    user_notes: Optional[str] = None
-    kiosk_location: str
-    status: TicketStatus = TicketStatus.QUEUED
-    operator_note: Optional[str] = None
+    safety_flags: list[str] = Field(default_factory=list)
+    status: TicketStatus = TicketStatus.DIAGNOSED
+    recommended_part_name: str = ""
+    recommended_part_number: str = ""
+    manual: ManualReference | None = None
+    part_listings: list[PartListing] = Field(default_factory=list)
+    cost_comparison: CostComparison | None = None
+    photo_urls: list[str] = Field(default_factory=list)
+    transcript: str = ""
+    verified_part_number: str | None = None
+    verified_part_note: str | None = None
+    verified_by_photo: bool = False
+    verified_photo_url: str | None = None
+    operator_note: str | None = None
+    repair_summary: RepairSummary | None = None
+    trace_path: str | None = None
     created_at: datetime
     updated_at: datetime
 
 
-class RuaStatusResponse(BaseModel):
+class TicketCreateRequest(BaseModel):
+    intake_id: str
+    device_name: str
+    device_model: str = ""
+    fault_summary: str
+    safety_status: SafetyStatus
+    safety_flags: list[str] = Field(default_factory=list)
+    recommended_part_name: str = ""
+    recommended_part_number: str = ""
+    manual: ManualReference | None = None
+    part_listings: list[PartListing] = Field(default_factory=list)
+    cost_comparison: CostComparison | None = None
+    photo_urls: list[str] = Field(default_factory=list)
+    transcript: str = ""
+    operator_note: str | None = None
+
+
+class TicketStatusUpdateRequest(BaseModel):
+    status: TicketStatus
+    operator_note: str | None = None
+
+
+class PartVerifyRequest(BaseModel):
+    part_number: str | None = None
+    note: str | None = None
+    verified_by_photo: bool = False
+
+
+class ServiceCheck(BaseModel):
+    name: str
+    ok: bool
+    detail: str
+
+
+class PreflightStatus(BaseModel):
+    ready: bool
+    services: list[ServiceCheck] = Field(default_factory=list)
+
+
+class RuaTelemetry(BaseModel):
     connected: bool
-    mode: str
     server_url: str
     viewer_url: str
-    measured_joints: List[float] = Field(default_factory=list)
-
-
-class SO101PoseStep(BaseModel):
-    phase: str
-    description: str
-    joints_deg: List[float]
-
-
-class KioskExecuteResponse(BaseModel):
-    ticket: Ticket
-    mode: str
-    rua_connected: bool
-    trajectory: List[SO101PoseStep]
-
+    active_ticket_id: str | None = None
+    running: bool = False
+    phase: str = "idle"
+    cameras: list[str] = Field(default_factory=list)
+    arm_name: str | None = None
+    joint_positions: dict[str, float] = Field(default_factory=dict)
+    sim_status: dict[str, Any] = Field(default_factory=dict)
+    supervisor_log: str = ""
+    error: str | None = None

@@ -7,3 +7,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 backend/data/
+*.tgz
+.venv/
+frontend/node_modules/
+frontend/dist/
+traces/
+recordings/
+sim/assets/raw/

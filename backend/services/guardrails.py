@@ -1,157 +1,88 @@
-from typing import List, Tuple
-from backend.schemas import SafetyStatus, VisualSignals
+from __future__ import annotations
 
-HAZARD_RULES: List[Tuple[str, Tuple[str, ...]]] = [
+import re
+
+from backend.schemas import SafetyStatus
+
+MIN_CONFIDENCE_THRESHOLD = 0.55
+
+_UNKNOWN_TOKENS = {
+    "",
+    "unknown",
+    "unclear",
+    "unidentified",
+    "none",
+    "n/a",
+    "not sure",
+    "cannot determine",
+}
+
+_HAZARD_RULES: list[tuple[re.Pattern[str], list[str]]] = [
     (
-        "SWOLLEN_OR_DAMAGED_LITHIUM_BATTERY",
-        (
-            "swollen",
-            "bloated",
-            "bulging",
-            "puffed",
-            "punctured battery",
-            "leaking battery",
-            "kembung",
-            "bengkak",
-            "bateri rosak",
-            "鼓包",
-            "膨胀",
-            "漏液",
-            "வீங்கிய",
-            "பேட்டரி வீக்கம்",
+        re.compile(
+            r"\b(swollen|swelling|bulg(?:ing|ed)|puff(?:y|ed)|bloat(?:ed|ing)|pillow(?:ing|ed)|expanded)\b.*\b(battery|cell|pack|li-?ion|lipo)\b"
+            r"|\b(battery|cell|pack|li-?ion|lipo)\b.*\b(swollen|swelling|bulg(?:ing|ed)|puff(?:y|ed)|bloat(?:ed|ing)|pillow(?:ing|ed)|expanded)\b"
+            r"|\bspicy\s+pillow\b",
+            re.IGNORECASE,
         ),
+        ["SWOLLEN_LI_ION_BATTERY", "THERMAL_RUNAWAY_RISK", "ROBOT_EXTRACTION_REQUIRED"],
     ),
     (
-        "THERMAL_SMOKE_OR_FIRE_HAZARD",
-        (
-            "smoke",
-            "smoking",
-            "burning",
-            "burn smell",
-            "sparks",
-            "sparking",
-            "scorched",
-            "melted",
-            "berasap",
-            "terbakar",
-            "hangus",
-            "bau hangit",
-            "冒烟",
-            "烧焦",
-            "火花",
-            "起火",
-            "புகை",
-            "எரியும்",
-        ),
+        re.compile(r"\b(punctur(?:e|ed)|vent(?:ing|ed)|hiss(?:ing)?|smoke|smoking|fire|burn(?:ing|t)|thermal\s+runaway|overheat(?:ing|ed)\s+battery)\b", re.IGNORECASE),
+        ["THERMAL_RUNAWAY_RISK", "ROBOT_EXTRACTION_REQUIRED"],
     ),
     (
-        "LIVE_MAINS_OR_HIGH_VOLTAGE_HAZARD",
-        (
-            "230v",
-            "240v",
-            "mains",
-            "high voltage",
-            "exposed wire",
-            "exposed capacitor",
-            "psu capacitor",
-            "electric shock",
-            "shocked me",
-            "renjatan",
-            "voltan tinggi",
-            "wayar terdedah",
-            "高压",
-            "漏电",
-            "电容",
-            "触电",
-            "மின்சாரம்",
-            "ஷாக்",
-        ),
+        re.compile(r"\b(scorch(?:ed)?\s+mains|high\s+voltage|mains\s+capacitor|exposed\s+ac|power\s+supply\s+arc|live\s+mains)\b", re.IGNORECASE),
+        ["HIGH_VOLTAGE_HAZARD", "ROBOT_EXTRACTION_REQUIRED"],
     ),
 ]
 
-KIOSK_ESCALATION_TERMS: Tuple[str, ...] = (
-    "bga",
-    "microsolder",
-    "micro-solder",
-    "reball",
-    "bricked",
-    "bootloop",
-    "jtag",
-    "uart",
-    "motherboard",
-    "logic board",
-    "hdmi port",
-    "usb-c port solder",
-    "kiosk",
-    "so-101",
-    "reset jig",
-    "esp32",
-)
+
+def _is_unknown(value: str) -> bool:
+    normalized = value.strip().lower()
+    return normalized in _UNKNOWN_TOKENS or len(normalized) < 3
 
 
-def evaluate_safety_guardrails(
-    description: str,
-    visual_signals: VisualSignals,
-    model_suggested_status: SafetyStatus,
-    model_steps: List[str],
-) -> Tuple[SafetyStatus, List[str], str, List[str]]:
-    """
-    Deterministic safety guardrails. Always overrides LLM output on hazardous
-    conditions so unsafe DIY instructions can never reach the user.
-    """
-    combined_text = " ".join(
+def evaluate_safety(
+    *,
+    transcript: str,
+    device_name: str,
+    device_model: str,
+    fault_summary: str,
+    confidence: float,
+    needs_more_info: bool,
+    retake_prompt: str | None,
+    hazard_indicators: list[str],
+) -> tuple[SafetyStatus, list[str], bool, str | None]:
+    """Deterministic fail-closed safety evaluation."""
+    combined = " ".join(
         [
-            description.lower(),
-            " ".join(visual_signals.visual_hazards).lower(),
-            " ".join(model_steps).lower(),
+            transcript or "",
+            device_name or "",
+            device_model or "",
+            fault_summary or "",
+            " ".join(hazard_indicators or []),
         ]
     )
 
-    triggered_flags: List[str] = []
+    flags: list[str] = []
+    for pattern, rule_flags in _HAZARD_RULES:
+        if pattern.search(combined):
+            for flag in rule_flags:
+                if flag not in flags:
+                    flags.append(flag)
 
-    for flag_name, keywords in HAZARD_RULES:
-        if any(kw in combined_text for kw in keywords):
-            triggered_flags.append(flag_name)
+    if flags:
+        return SafetyStatus.HAZARD, flags, False, None
 
-    if "SWOLLEN_CELL_REPORTED" in visual_signals.visual_hazards or "SWOLLEN_CELL_IMAGE_HINT" in visual_signals.visual_hazards:
-        if "SWOLLEN_OR_DAMAGED_LITHIUM_BATTERY" not in triggered_flags:
-            triggered_flags.append("SWOLLEN_OR_DAMAGED_LITHIUM_BATTERY")
+    unclear_device = _is_unknown(device_name) and _is_unknown(device_model)
+    unclear_fault = _is_unknown(fault_summary)
 
-    if "THERMAL_DAMAGE_REPORTED" in visual_signals.visual_hazards or "THERMAL_DAMAGE_IMAGE_HINT" in visual_signals.visual_hazards:
-        if "THERMAL_SMOKE_OR_FIRE_HAZARD" not in triggered_flags:
-            triggered_flags.append("THERMAL_SMOKE_OR_FIRE_HAZARD")
-
-    if triggered_flags:
-        safe_disposal_steps = [
-            "STOP: Do not open, puncture, charge, or power on this device.",
-            "Unplug from wall power immediately if safe to do so without touching exposed metal.",
-            "Move the device to a non-flammable surface away from curtains, paper, and heat.",
-            "Bring the device to an NEA-certified e-waste bin or FixCheck kiosk for safe handling.",
-        ]
-        return (
-            SafetyStatus.HAZARD_BLOCKED,
-            triggered_flags,
-            "Unsafe DIY blocked by FixCheck deterministic safety guardrails.",
-            safe_disposal_steps,
+    if needs_more_info or confidence < MIN_CONFIDENCE_THRESHOLD or unclear_device or unclear_fault:
+        prompt = (retake_prompt or "").strip() or (
+            "Retake a well-lit photo showing the full device chassis and damaged area, "
+            "and state the exact model and symptom."
         )
+        return SafetyStatus.NEEDS_MORE_INFO, ["INSUFFICIENT_DIAGNOSTIC_EVIDENCE"], True, prompt
 
-    if model_suggested_status == SafetyStatus.KIOSK_REQUIRED or any(
-        term in combined_text for term in KIOSK_ESCALATION_TERMS
-    ):
-        kiosk_steps = model_steps or [
-            "This repair requires specialized tools or automated recovery.",
-            "Submit a ticket to the nearest FixCheck kiosk for SO-101 / technician handling.",
-        ]
-        return (
-            SafetyStatus.KIOSK_REQUIRED,
-            ["COMPLEX_OR_BOARD_LEVEL_REPAIR"],
-            "Recommended for FixCheck Kiosk recovery (SO-101 / specialist bench).",
-            kiosk_steps,
-        )
-
-    return (
-        SafetyStatus.SAFE_DIY,
-        [],
-        "Cleared for Safe DIY. Follow ESD and power-off precautions before starting.",
-        model_steps,
-    )
+    return SafetyStatus.SAFE_REPAIR, [], False, None

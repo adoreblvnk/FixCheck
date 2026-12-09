@@ -1,0 +1,205 @@
+<mujoco model="fixcheck_framework13_bench">
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <visual>
+    <headlight diffuse="0.74 0.74 0.76" ambient="0.34 0.34 0.36" specular="0.18 0.18 0.18"/>
+    <rgba haze="0.05 0.05 0.06 1"/>
+    <global azimuth="145" elevation="-32" offwidth="960" offheight="720"/>
+    <quality shadowsize="2048"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.11 0.11 0.12" rgb2="0.04 0.04 0.05" width="512" height="512"/>
+    <texture type="2d" name="esd_mat" builtin="checker" mark="edge" rgb1="0.13 0.13 0.14" rgb2="0.115 0.115 0.125"
+      markrgb="0.22 0.22 0.24" width="256" height="256"/>
+    <material name="esd_mat" texture="esd_mat" texuniform="true" texrepeat="12 12" reflectance="0.04" roughness="0.85"/>
+    <material name="aluminum" rgba="0.76 0.77 0.79 1" metallic="0.75" roughness="0.28"/>
+    <material name="input_cover" rgba="0.62 0.64 0.67 1" metallic="0.55" roughness="0.35"/>
+    <material name="swollen_pack" rgba="0.16 0.14 0.14 1" metallic="0.15" roughness="0.5"/>
+    <material name="fresh_pack" rgba="0.12 0.16 0.14 1" metallic="0.2" roughness="0.4"/>
+    <material name="industrial_orange" rgba="0.937 0.435 0.180 1" metallic="0.1" roughness="0.35"/>
+    <material name="fresh_accent" rgba="0.18 0.72 0.46 1" metallic="0.1" roughness="0.35"/>
+    <material name="tray_steel" rgba="0.18 0.18 0.19 1" metallic="0.4" roughness="0.5"/>
+    <material name="pcb_dark" rgba="0.07 0.14 0.11 1" metallic="0.2" roughness="0.45"/>
+    <material name="copper_pipe" rgba="0.76 0.45 0.28 1" metallic="0.85" roughness="0.25"/>
+    <material name="silicon_ic" rgba="0.10 0.10 0.11 1" metallic="0.3" roughness="0.35"/>
+    <material name="steel_bright" rgba="0.82 0.84 0.86 1" metallic="0.9" roughness="0.2"/>
+    <material name="torx_slot" rgba="0.12 0.12 0.13 1" metallic="0.2" roughness="0.6"/>
+    <material name="connector_amber" rgba="0.95 0.68 0.18 1" metallic="0.15" roughness="0.4"/>
+
+    <mesh name="fw13_base" file="fw13_base.obj"/>
+    <mesh name="fw13_base_col_0" file="fw13_base_col_0.obj"/>
+    <mesh name="fw13_base_col_1" file="fw13_base_col_1.obj"/>
+    <mesh name="fw13_base_col_2" file="fw13_base_col_2.obj"/>
+    <mesh name="fw13_base_col_3" file="fw13_base_col_3.obj"/>
+    <mesh name="fw13_base_col_4" file="fw13_base_col_4.obj"/>
+    <mesh name="fw13_base_col_5" file="fw13_base_col_5.obj"/>
+    <mesh name="fw13_base_col_6" file="fw13_base_col_6.obj"/>
+    <mesh name="fw13_base_col_7" file="fw13_base_col_7.obj"/>
+    <mesh name="fw13_input_cover" file="fw13_input_cover.obj"/>
+    <mesh name="fw13_battery_swollen" file="fw13_battery_swollen.obj"/>
+    <mesh name="fw13_battery_fresh" file="fw13_battery_fresh.obj"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.25 0.1 1.4" dir="-0.08 -0.05 -1" directional="true" diffuse="0.85 0.85 0.88"/>
+    <light pos="-0.3 -0.4 0.9" dir="0.3 0.4 -0.8" directional="true" diffuse="0.35 0.35 0.38"/>
+
+    <!-- ESD Workbench Surface -->
+    <geom name="floor" size="0 0 0.05" type="plane" material="esd_mat" friction="0.8 0.005 0.0001"/>
+
+    <!-- Fixed Framework Laptop 13 Chassis centered at (0.21, 0.0, 0.0) -->
+    <body name="framework_laptop" pos="0.21 0.0 0.0">
+      <geom name="fw13_base_vis" type="mesh" mesh="fw13_base" material="aluminum" contype="0" conaffinity="0"/>
+      <geom name="fw13_base_col_0" type="mesh" mesh="fw13_base_col_0" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+      <geom name="fw13_base_col_1" type="mesh" mesh="fw13_base_col_1" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+      <geom name="fw13_base_col_2" type="mesh" mesh="fw13_base_col_2" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+      <geom name="fw13_base_col_3" type="mesh" mesh="fw13_base_col_3" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+      <geom name="fw13_base_col_4" type="mesh" mesh="fw13_base_col_4" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+      <geom name="fw13_base_col_5" type="mesh" mesh="fw13_base_col_5" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+      <geom name="fw13_base_col_6" type="mesh" mesh="fw13_base_col_6" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+      <geom name="fw13_base_col_7" type="mesh" mesh="fw13_base_col_7" rgba="0 0 0 0" contype="1" conaffinity="1"/>
+
+      <!-- Internal Mainboard Assembly (rear half of chassis, revealed when cover opens) -->
+      <geom name="mainboard_pcb" type="box" pos="0.026 0.0 0.0042" size="0.026 0.068 0.0012" material="pcb_dark" contype="0" conaffinity="0"/>
+      <geom name="cpu_die" type="box" pos="0.028 -0.008 0.0058" size="0.009 0.011 0.0008" material="silicon_ic" contype="0" conaffinity="0"/>
+      <geom name="heatpipe_main" type="box" pos="0.036 0.008 0.0062" size="0.0035 0.036 0.0009" material="copper_pipe" contype="0" conaffinity="0"/>
+      <geom name="cooling_fan" type="cylinder" pos="0.032 0.044 0.006" size="0.016 0.0014" material="silicon_ic" contype="0" conaffinity="0"/>
+      <geom name="cooling_fan_hub" type="cylinder" pos="0.032 0.044 0.0075" size="0.005 0.0005" material="aluminum" contype="0" conaffinity="0"/>
+      <geom name="ram_slot_a" type="box" pos="0.016 -0.040 0.0058" size="0.011 0.018 0.0009" material="tray_steel" contype="0" conaffinity="0"/>
+      <geom name="nvme_ssd" type="box" pos="0.034 -0.044 0.0058" size="0.008 0.018 0.0008" material="silicon_ic" contype="0" conaffinity="0"/>
+      <geom name="battery_socket" type="box" pos="0.003 -0.016 0.0064" size="0.0035 0.010 0.0016" material="steel_bright" contype="0" conaffinity="0"/>
+
+      <!-- Snap-in Battery Power Connector (slides out -X when unplugged) -->
+      <body name="battery_connector" pos="-0.003 -0.016 0.0072">
+        <joint name="battery_connector_joint" type="slide" axis="-1 0 0" range="0 0.014" damping="0.5"/>
+        <inertial pos="0 0 0" mass="0.005" diaginertia="1e-6 1e-6 1e-6"/>
+        <geom name="connector_plug_body" type="box" size="0.0045 0.009 0.0018" material="silicon_ic" contype="0" conaffinity="0"/>
+        <geom name="connector_pull_tab" type="box" pos="-0.002 0 0.0016" size="0.004 0.008 0.0012" material="connector_amber" contype="0" conaffinity="0"/>
+        <site name="connector_site" pos="0 0 0.003" size="0.0025" rgba="0.95 0.68 0.18 0"/>
+      </body>
+
+      <!-- Battery bay floor pad -->
+      <geom name="battery_bay_pad" type="box" pos="-0.030 0.0 0.003" size="0.029 0.066 0.001" rgba="0.09 0.09 0.10 1" contype="1" conaffinity="1"/>
+      <!-- Hinged Input Cover pivoted at rear edge (+0.0621, 0, 0.0132) -->
+      <body name="input_cover" pos="0.0621 0.0 0.0132">
+        <joint name="cover_hinge" type="hinge" axis="0 -1 0" range="0 1.65" damping="0.04" frictionloss="0.015"/>
+        <inertial pos="-0.06 0 0" mass="0.08" diaginertia="0.0002 0.0002 0.0004"/>
+        <geom name="fw13_cover_vis" type="mesh" mesh="fw13_input_cover" material="input_cover" contype="0" conaffinity="0"/>
+        <geom name="fw13_cover_col" type="box" pos="-0.061 0 0.001" size="0.060 0.078 0.0015" rgba="0 0 0 0" contype="0" conaffinity="0"/>
+        <!-- Flush brushed-steel front-bezel lift lip and solid trackpad surface -->
+        <geom name="trackpad_surface" type="box" pos="-0.092 0.0 0.0005" size="0.022 0.032 0.0005" material="input_cover" contype="0" conaffinity="0"/>
+        <geom name="cover_lift_tab" type="box" pos="-0.122 0.0 0.0010" size="0.003 0.016 0.0011" material="steel_bright" contype="0" conaffinity="0"/>
+        <site name="cover_tab_site" pos="-0.122 0.0 0.002" size="0.003" rgba="0.8 0.8 0.8 0"/>
+
+        <!-- 5 Captive Torx T5 Chassis Fasteners (spin + rise along Z when unscrewed) -->
+        <body name="screw_0" pos="-0.116 -0.064 0.0018">
+          <joint name="screw_0_z" type="slide" axis="0 0 1" range="0 0.015" damping="0.6"/>
+          <joint name="screw_0_rot" type="hinge" axis="0 0 1" damping="0.02"/>
+          <inertial pos="0 0 0" mass="0.002" diaginertia="1e-7 1e-7 1e-7"/>
+          <geom name="screw_0_shaft" type="cylinder" pos="0 0 -0.004" size="0.0018 0.004" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_0_head" type="cylinder" size="0.0042 0.0014" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_0_slot_a" type="box" pos="0 0 0.0015" size="0.0026 0.0006 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <geom name="screw_0_slot_b" type="box" pos="0 0 0.0015" size="0.0006 0.0026 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <site name="screw_0_site" pos="0 0 0.002" size="0.002" rgba="0.8 0.8 0.8 0"/>
+        </body>
+
+        <body name="screw_1" pos="-0.116 0.064 0.0018">
+          <joint name="screw_1_z" type="slide" axis="0 0 1" range="0 0.015" damping="0.6"/>
+          <joint name="screw_1_rot" type="hinge" axis="0 0 1" damping="0.02"/>
+          <inertial pos="0 0 0" mass="0.002" diaginertia="1e-7 1e-7 1e-7"/>
+          <geom name="screw_1_shaft" type="cylinder" pos="0 0 -0.004" size="0.0018 0.004" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_1_head" type="cylinder" size="0.0042 0.0014" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_1_slot_a" type="box" pos="0 0 0.0015" size="0.0026 0.0006 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <geom name="screw_1_slot_b" type="box" pos="0 0 0.0015" size="0.0006 0.0026 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <site name="screw_1_site" pos="0 0 0.002" size="0.002" rgba="0.8 0.8 0.8 0"/>
+        </body>
+
+        <body name="screw_2" pos="-0.062 -0.068 0.0018">
+          <joint name="screw_2_z" type="slide" axis="0 0 1" range="0 0.015" damping="0.6"/>
+          <joint name="screw_2_rot" type="hinge" axis="0 0 1" damping="0.02"/>
+          <inertial pos="0 0 0" mass="0.002" diaginertia="1e-7 1e-7 1e-7"/>
+          <geom name="screw_2_shaft" type="cylinder" pos="0 0 -0.004" size="0.0018 0.004" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_2_head" type="cylinder" size="0.0042 0.0014" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_2_slot_a" type="box" pos="0 0 0.0015" size="0.0026 0.0006 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <geom name="screw_2_slot_b" type="box" pos="0 0 0.0015" size="0.0006 0.0026 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <site name="screw_2_site" pos="0 0 0.002" size="0.002" rgba="0.8 0.8 0.8 0"/>
+        </body>
+
+        <body name="screw_3" pos="-0.062 0.068 0.0018">
+          <joint name="screw_3_z" type="slide" axis="0 0 1" range="0 0.015" damping="0.6"/>
+          <joint name="screw_3_rot" type="hinge" axis="0 0 1" damping="0.02"/>
+          <inertial pos="0 0 0" mass="0.002" diaginertia="1e-7 1e-7 1e-7"/>
+          <geom name="screw_3_shaft" type="cylinder" pos="0 0 -0.004" size="0.0018 0.004" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_3_head" type="cylinder" size="0.0042 0.0014" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_3_slot_a" type="box" pos="0 0 0.0015" size="0.0026 0.0006 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <geom name="screw_3_slot_b" type="box" pos="0 0 0.0015" size="0.0006 0.0026 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <site name="screw_3_site" pos="0 0 0.002" size="0.002" rgba="0.8 0.8 0.8 0"/>
+        </body>
+
+        <body name="screw_4" pos="-0.016 0.0 0.0018">
+          <joint name="screw_4_z" type="slide" axis="0 0 1" range="0 0.015" damping="0.6"/>
+          <joint name="screw_4_rot" type="hinge" axis="0 0 1" damping="0.02"/>
+          <inertial pos="0 0 0" mass="0.002" diaginertia="1e-7 1e-7 1e-7"/>
+          <geom name="screw_4_shaft" type="cylinder" pos="0 0 -0.004" size="0.0018 0.004" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_4_head" type="cylinder" size="0.0042 0.0014" material="steel_bright" contype="0" conaffinity="0"/>
+          <geom name="screw_4_slot_a" type="box" pos="0 0 0.0015" size="0.0026 0.0006 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <geom name="screw_4_slot_b" type="box" pos="0 0 0.0015" size="0.0006 0.0026 0.0003" material="torx_slot" contype="0" conaffinity="0"/>
+          <site name="screw_4_site" pos="0 0 0.002" size="0.002" rgba="0.8 0.8 0.8 0"/>
+        </body>
+      </body>
+    </body>
+
+    <!-- Bench Tool Dock (Front-Left: Torx T5 Driver) -->
+    <body name="tool_dock" pos="0.115 0.135 0.006">
+      <geom name="tool_dock_base" type="box" size="0.022 0.022 0.006" material="tray_steel"/>
+      <geom name="tool_dock_collar" type="cylinder" pos="0 0 0.009" size="0.011 0.004" material="industrial_orange" contype="0" conaffinity="0"/>
+    </body>
+
+    <!-- Torx T5 Precision Driver (upright in Tool Dock) -->
+    <body name="t5_driver" pos="0.115 0.135 0.034">
+      <freejoint name="t5_driver_joint"/>
+      <inertial pos="0 0 0" mass="0.035" diaginertia="1e-5 1e-5 3e-6"/>
+      <geom name="t5_handle" type="cylinder" pos="0 0 0.012" size="0.007 0.018" material="industrial_orange" contype="0" conaffinity="0"/>
+      <geom name="t5_knurl" type="cylinder" pos="0 0 0.026" size="0.0076 0.0035" material="tray_steel" contype="0" conaffinity="0"/>
+      <geom name="t5_shaft" type="cylinder" pos="0 0 -0.016" size="0.0024 0.014" material="steel_bright" contype="0" conaffinity="0"/>
+      <geom name="t5_tip" type="cylinder" pos="0 0 -0.031" size="0.002 0.003" material="torx_slot" contype="0" conaffinity="0"/>
+      <geom name="t5_col" type="cylinder" pos="0 0 0.0" size="0.006 0.022" rgba="0 0 0 0" contype="0" conaffinity="0"/>
+      <site name="t5_grip_site" pos="0 0 0.018" size="0.003" rgba="0.94 0.44 0.18 0"/>
+      <site name="t5_tip_site" pos="0 0 -0.033" size="0.002" rgba="0.9 0.9 0.9 0"/>
+    </body>
+
+    <!-- Swollen Li-Ion Battery (inside Framework 13 front battery bay, completely hidden when cover is closed) -->
+    <body name="swollen_battery" pos="0.180 0.0 0.0056">
+      <freejoint name="swollen_battery_joint"/>
+      <inertial pos="0 0 0" mass="0.06" diaginertia="0.00008 0.00002 0.00009"/>
+      <geom name="swollen_battery_vis" type="mesh" mesh="fw13_battery_swollen" material="swollen_pack" contype="0" conaffinity="0"/>
+      <geom name="swollen_battery_col" type="box" pos="0 0 0" size="0.026 0.062 0.0020" rgba="0 0 0 0" friction="0.9 0.01 0.001"/>
+      <geom name="swollen_pull_tab" type="box" pos="0.0 0.0 0.0024" size="0.006 0.014 0.0013" material="industrial_orange" contype="0" conaffinity="0"/>
+      <site name="swollen_tab_site" pos="0.0 0.0 0.0032" size="0.003" rgba="0.94 0.44 0.18 0"/>
+    </body>
+
+    <!-- Parts Tray (Left: Replacement Battery) -->
+    <body name="parts_tray" pos="0.205 0.150 0.002">
+      <geom name="parts_tray_base" type="box" size="0.036 0.072 0.002" material="tray_steel"/>
+      <geom name="parts_tray_rim" type="box" pos="-0.035 0 0.0022" size="0.002 0.072 0.0008" material="fresh_accent" contype="0" conaffinity="0"/>
+    </body>
+
+    <!-- Replacement Fresh Battery (on Parts Tray) -->
+    <body name="fresh_battery" pos="0.205 0.150 0.0075">
+      <freejoint name="fresh_battery_joint"/>
+      <inertial pos="0 0 0" mass="0.06" diaginertia="0.00008 0.00002 0.00009"/>
+      <geom name="fresh_battery_vis" type="mesh" mesh="fw13_battery_fresh" material="fresh_pack" contype="0" conaffinity="0"/>
+      <geom name="fresh_battery_col" type="box" pos="0 0 0" size="0.026 0.062 0.0024" rgba="0 0 0 0" friction="0.9 0.01 0.001"/>
+      <geom name="fresh_pull_tab" type="box" pos="0.0 0.0 0.0032" size="0.006 0.014 0.0015" material="fresh_accent" contype="0" conaffinity="0"/>
+      <site name="fresh_tab_site" pos="0.0 0.0 0.004" size="0.003" rgba="0.18 0.72 0.46 0"/>
+    </body>
+
+    <!-- Hazard Containment Tray (Right: Swollen Cell Disposal) -->
+    <body name="hazard_tray" pos="0.180 -0.145 0.002">
+      <geom name="hazard_tray_base" type="box" size="0.038 0.074 0.002" material="tray_steel"/>
+      <geom name="hazard_tray_rim" type="box" pos="-0.037 0 0.0022" size="0.002 0.074 0.0008" material="industrial_orange" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+</mujoco>
