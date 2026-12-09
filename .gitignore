@@ -14,3 +14,6 @@ frontend/dist/
 traces/
 recordings/
 sim/assets/raw/
+slides/node_modules/
+slides/dist/
+demo/

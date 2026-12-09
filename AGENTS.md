@@ -8,7 +8,6 @@
 ## UI Design (`factory.com` Industrialist Theme)
 
 - **Typography:** `Geist` for primary UI text and `Geist Mono` for part numbers, costs, telemetry, and status codes.
-- **No borders:** Use zero border width and zero border color (`border: 0`) across containers, cards, and controls. Separate sections with surface contrast, whitespace, and typography.
 - **Minimal chrome:** Avoid redundant field labels, explanatory paragraphs, and visual clutter. Let layout, icons, and direct controls carry the workflow.
 - **Palette (extracted from `factory.com`):**
   - Dark surfaces: `#020202` (primary), `#101010` (secondary), `#1f1d1c` (elevated)

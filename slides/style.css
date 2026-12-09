@@ -1,0 +1,582 @@
+/* FixCheck Slidev Theme - Tahta Notebook + factory.com Light-Industrialist Palette */
+
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
+
+:root,
+:root[data-variant='notebook'] {
+  --ink: #f9f9f9 !important;
+  --ink-2: #ebebeb !important;
+  --line: #d6d3d2 !important;
+  --fg: #020202 !important;
+  --fg-dim: #5c5855 !important;
+
+  --good: #1e7f48 !important;
+  --warn: #ef6f2e !important;
+  --bad: #c93338 !important;
+  --info: #101010 !important;
+
+  --accent-base: #ef6f2e !important;
+  --accent: #ef6f2e !important;
+  --accent2: #101010 !important;
+  --on-accent: #fafafa !important;
+
+  --cat-1: #ef6f2e !important;
+  --cat-2: #101010 !important;
+  --cat-3: #3d3a39 !important;
+  --cat-4: #1e7f48 !important;
+  --cat-5: #5c5855 !important;
+
+  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  --font-body: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace !important;
+
+  --w-display: 500 !important;
+  --tr-display: -0.035em !important;
+  --w-strong: 600 !important;
+  --radius: 0px !important;
+  --radius-sm: 3px !important;
+  --pad-x: 2.25rem !important;
+  --pad-y: 2.1rem !important;
+  --surface-bg: #ffffff !important;
+  --surface-shadow: none !important;
+  --code-bg: #ebebeb !important;
+
+  /* Subtle warm ruled notebook paper */
+  --bg-texture: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 39px,
+    rgba(214, 211, 210, 0.42) 39px,
+    rgba(214, 211, 210, 0.42) 40px
+  ) !important;
+  --bg-texture-op: 1 !important;
+  --motion-dur: 0.42s !important;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.foot {
+  display: none !important;
+}
+
+.panel,
+.card,
+.stat-card,
+.feature-card,
+.step-card,
+.callout {
+  background: #ffffff !important;
+  border: 1px solid #d6d3d2 !important;
+  box-shadow: none !important;
+  border-radius: 0px !important;
+}
+
+/* Cover slide: full top-to-bottom rounded hero image, FIXCHECK + subtitle anchored at bottom */
+.slidev-layout.l-lead {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
+}
+
+.slidev-layout.l-lead .l-lead-inner,
+.slidev-layout.l-lead .fit,
+.slidev-layout.l-lead .fit > *,
+.slidev-layout.l-lead .lead-body {
+  position: static !important;
+  transform: none !important;
+  max-width: 100% !important;
+}
+
+.slidev-layout.l-lead .l-lead-inner {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
+  height: 100% !important;
+  gap: 0.65rem !important;
+}
+
+.slidev-layout.l-lead h1 {
+  font-family: var(--font-display) !important;
+  font-size: 4.4rem !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.04em !important;
+  line-height: 1 !important;
+  text-transform: uppercase;
+  position: relative;
+  z-index: 2;
+  width: fit-content;
+  padding: 0.25rem 0.75rem 0.15rem 0.4rem;
+  background: rgba(249, 249, 249, 0.88);
+}
+
+.slidev-layout.l-lead .fs-lead {
+  position: relative;
+  z-index: 2;
+  background: rgba(249, 249, 249, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 1.05rem 1.4rem;
+  margin-left: 0;
+  border: 1px solid #d6d3d2;
+  width: 100% !important;
+  max-width: 100% !important;
+  font-size: 1.42rem !important;
+  color: #1f1d1c !important;
+}
+
+.slidev-layout em {
+  font-style: normal !important;
+  color: #ef6f2e !important;
+}
+
+.hero-cover-backdrop {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  bottom: 14px;
+  width: 82%;
+  z-index: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.hero-cover-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+  animation: subtle-photo-push 16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes subtle-photo-push {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.03); }
+}
+
+/* ===== VARIED SMOOTH V-CLICK ENTRANCES ===== */
+
+.slidev-vclick-target {
+  transition:
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.slidev-vclick-hidden {
+  opacity: 0 !important;
+  transform: translateY(16px) !important;
+  pointer-events: none;
+}
+
+.anim-from-left.slidev-vclick-hidden {
+  transform: translateX(-28px) !important;
+}
+
+.anim-from-right.slidev-vclick-hidden {
+  transform: translateX(28px) !important;
+}
+
+.anim-drop.slidev-vclick-hidden {
+  transform: translateY(-18px) !important;
+}
+
+.anim-scale.slidev-vclick-hidden {
+  transform: scale(0.94) translateY(8px) !important;
+}
+
+/* ===== BRUSH-SWEEP INDUSTRIAL ORANGE HIGHLIGHT & UNDERLINE ===== */
+
+.hl-sweep {
+  background-image: linear-gradient(
+    120deg,
+    rgba(239, 111, 46, 0.28) 0%,
+    rgba(239, 111, 46, 0.28) 100%
+  );
+  background-repeat: no-repeat;
+  background-position: 0 88%;
+  background-size: 0% 50%;
+  padding: 0 0.14em;
+  transition: background-size 520ms cubic-bezier(0.22, 1, 0.36, 1) 140ms;
+}
+
+.ul-sweep {
+  background-image: linear-gradient(120deg, #ef6f2e 0%, #ef6f2e 100%);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 2.5px;
+  padding-bottom: 2px;
+  transition: background-size 520ms cubic-bezier(0.22, 1, 0.36, 1) 140ms;
+}
+
+.slidev-vclick-target:not(.slidev-vclick-hidden) .hl-sweep {
+  background-size: 100% 50%;
+}
+
+.slidev-vclick-target:not(.slidev-vclick-hidden) .ul-sweep {
+  background-size: 100% 2.5px;
+}
+
+/* ===== FULL-CANVAS CONTENT BLOCKS ===== */
+
+.mono-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ef6f2e;
+}
+
+.split-problem {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 1.5rem;
+  align-items: stretch;
+  margin-top: 0.7rem;
+  height: calc(100% - 6.2rem);
+  min-height: 395px;
+}
+
+.photo-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rounded-media {
+  max-width: 100%;
+  max-height: 345px;
+  width: auto;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  margin: auto 0;
+}
+
+.metric-strip {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: #101010;
+  color: #fafafa;
+}
+
+.metric-big {
+  font-family: var(--font-mono);
+  font-size: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #ef6f2e;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.metric-desc {
+  font-size: 1.05rem;
+  color: #e5e2e0;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.stack-rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.95rem;
+}
+
+.fc-row {
+  flex: 1;
+  justify-content: center;
+  padding: 1.2rem 1.35rem;
+  background: #ffffff;
+  border: 1px solid #d6d3d2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fc-row-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #020202;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.fc-row-sub {
+  font-size: 1.08rem;
+  color: #3d3a39;
+  line-height: 1.4;
+}
+
+.fc-dark-strip {
+  padding: 1.15rem 1.35rem;
+  background: #101010;
+  color: #fafafa;
+  font-size: 1.16rem;
+  line-height: 1.42;
+}
+
+.fc-dark-strip strong {
+  color: #ef6f2e;
+}
+
+.fc-dark-strip {
+  padding: 1rem 1.25rem;
+  background: #101010;
+  color: #fafafa;
+  font-size: 1.02rem;
+  line-height: 1.45;
+}
+
+.fc-dark-strip strong {
+  color: #ef6f2e;
+}
+
+/* Slide 3: Excalidraw Architecture Diagram */
+.excalidraw-wrap {
+  width: 100%;
+  padding: 1.35rem 1.1rem;
+  background: #ffffff;
+  border: 1px solid #d6d3d2;
+  margin-top: 0.65rem;
+}
+
+.excalidraw-svg {
+  width: 100%;
+  max-height: 235px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+.arch-legend {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+
+.arch-cell {
+  padding: 0.85rem 0.95rem;
+  background: #ffffff;
+  border: 1px solid #d6d3d2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.arch-cell-body {
+  font-size: 0.88rem;
+  color: #3d3a39;
+  line-height: 1.38;
+}
+
+/* Slide 4: Larger Fast-RUA Spotlight */
+.rua-split {
+  display: grid;
+  grid-template-columns: 1.42fr 0.78fr;
+  gap: 1.45rem;
+  align-items: center;
+  margin-top: 0.55rem;
+}
+
+.rua-figure-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.rua-stack-stage {
+  position: relative;
+  width: 100%;
+  height: 395px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rua-paper-base {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.rua-overview-overlay {
+  position: absolute;
+  inset: 14px 8px 14px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+
+.rua-overview-overlay img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 36px rgba(2, 2, 2, 0.28));
+}
+.paper-cite {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #5c5855;
+}
+
+.paper-cite a {
+  color: #ef6f2e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Slide 5: Live Demo CLI Card */
+.demo-cli-card {
+  margin-top: 1.5rem;
+  background: #111214;
+  color: #ece8df;
+  border: 1px solid #3b3d42;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 24px 90px -28px rgba(0, 0, 0, 0.42);
+}
+
+.demo-cli-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 1.1rem;
+  background: #191a1d;
+  border-bottom: 1px solid #2b2c30;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: #aab0bb;
+  letter-spacing: 0.05em;
+}
+
+.demo-cli-body {
+  padding: 1.5rem 1.65rem;
+  font-family: var(--font-mono);
+  font-size: 1.04rem;
+  line-height: 1.85;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cli-step-num {
+  color: #ef6f2e;
+  margin-right: 0.8rem;
+}
+
+.cli-ok {
+  color: #73d582;
+}
+
+/* Slide 6: Well-spaced 3-column stats */
+.slidev-layout.l-stats .stat-val,
+.slidev-layout.l-stats .stat-num,
+.slidev-layout.l-stats .num {
+  font-size: 3.4rem !important;
+}
+
+/* Slide 7: FAQ Grid */
+.faq-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+
+/* Slide 8: References Grid */
+.ref-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.85rem;
+  margin-top: 0.8rem;
+}
+
+.ref-item {
+  padding: 0.85rem 1rem;
+  background: #ffffff;
+  border: 1px solid #d6d3d2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.ref-title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #020202;
+}
+
+.ref-url {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #ef6f2e;
+  word-break: break-all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cover-backdrop img,
+  .slidev-vclick-target,
+  .hl-sweep,
+  .ul-sweep {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Closing tagliner slide */
+.closing-stage {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.4rem;
+  max-width: 920px;
+}
+
+.closing-mark {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+  color: #ef6f2e;
+  text-transform: uppercase;
+}
+
+.closing-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 3.4rem;
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  color: #020202;
+}
+
+.closing-sub {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #3d3a39;
+  line-height: 1.45;
+}
+
+.closing-thanks {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  color: #5c5855;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding-top: 0.5rem;
+}
