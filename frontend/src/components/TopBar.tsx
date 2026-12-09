@@ -54,7 +54,7 @@ export function TopBar({
               d="M12 2L14.8 8.2L21.5 7.5L16.5 12L21.5 16.5L14.8 15.8L12 22L9.2 15.8L2.5 16.5L7.5 12L2.5 7.5L9.2 8.2L12 2Z"
               fill="currentColor"
             />
-            <circle cx="12" cy="12" r="2.4" fill="#020202" />
+            <circle cx="12" cy="12" r="2.4" fill="var(--bg-page)" />
           </svg>
           <span className="wordmark-text">FIXCHECK</span>
         </button>

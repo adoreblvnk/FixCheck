@@ -22,8 +22,8 @@ class Settings(BaseSettings):
 
     # Gemini (audio transcription + rua agent)
     gemini_api_key: str = ""
-    gemini_transcription_model: str = "gemini-3.5-flash-lite"
-    gemini_agent_model: str = "gemini-3.5-flash-lite"
+    gemini_transcription_model: str = "gemini-4-hydrogen"
+    gemini_agent_model: str = "gemini-4-hydrogen"
 
     # Exa Search (service manuals + replacement parts)
     exa_api_key: str = ""

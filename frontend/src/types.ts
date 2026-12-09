@@ -160,11 +160,13 @@ export type IntakeStage =
   | 'searching_manual'
   | 'searching_parts'
   | 'guardrails'
+  | 'log'
   | 'complete'
   | 'error'
 
 export interface IntakeStageEvent {
   stage: IntakeStage
+  log_stage?: string
   message?: string
   transcript?: string
   result?: IntakeResponse

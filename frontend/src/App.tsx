@@ -90,17 +90,19 @@ export default function App() {
         onRefreshPreflight={() => void refreshPreflight()}
       />
 
-      {view === 'intake' ? (
-        <IntakeView onTicketCreated={handleTicketCreated} />
-      ) : (
-        <QueueBenchView
-          tickets={tickets}
-          selectedTicketId={selectedTicketId}
-          onSelectTicket={setSelectedTicketId}
-          onTicketUpdated={handleTicketUpdated}
-          onRefreshTickets={refreshTickets}
-        />
-      )}
+      <div key={view} className="view-transition">
+        {view === 'intake' ? (
+          <IntakeView onTicketCreated={handleTicketCreated} />
+        ) : (
+          <QueueBenchView
+            tickets={tickets}
+            selectedTicketId={selectedTicketId}
+            onSelectTicket={setSelectedTicketId}
+            onTicketUpdated={handleTicketUpdated}
+            onRefreshTickets={refreshTickets}
+          />
+        )}
+      </div>
     </div>
   )
 }

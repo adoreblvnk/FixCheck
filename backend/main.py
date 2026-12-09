@@ -244,45 +244,74 @@ async def _run_intake_pipeline(
         photo_urls.append(f"/api/uploads/{saved_name}")
         raw_photos.append(content)
 
+    loop = asyncio.get_running_loop()
+
+    async def emit_log(stage: str, message: str) -> None:
+        await emit("log", {"log_stage": stage, "message": message})
+
+    def emit_log_sync(stage: str, message: str) -> None:
+        if progress_queue is not None:
+            loop.call_soon_threadsafe(
+                progress_queue.put_nowait,
+                ("log", {"log_stage": stage, "message": message}),
+            )
+
     # Stage 1: Transcribe audio if provided
     transcript_parts: list[str] = []
     if audio_bytes:
-        await emit("transcribing", {"message": "Transcribing technician voice note"})
+        await emit("transcribing", {"message": "Transcribing voice note"})
         spoken = await transcribe_audio(audio_bytes, audio_filename or "voice.webm", settings)
         transcript_parts.append(spoken)
+        await emit_log("transcribing", f'[Gemini] "{spoken}"')
     if text_note.strip():
         transcript_parts.append(text_note.strip())
     transcript = "\n".join(transcript_parts).strip()
 
-    # Stage 2: Adaption vision + fault diagnosis
-    await emit("diagnosing", {"message": f"Analyzing intake with {settings.adaption_model}", "transcript": transcript})
-    diag = await diagnose_intake(photos=raw_photos, transcript=transcript, settings=settings)
+    # Stage 2: Vision + fault diagnosis (with live reasoning stream)
+    await emit("diagnosing", {"message": "Diagnosing device and fault", "transcript": transcript})
+    await emit_log("diagnosing", f"[Adaption] {settings.adaption_model} · {len(raw_photos)} photo(s)")
+    diag = await diagnose_intake(
+        photos=raw_photos,
+        transcript=transcript,
+        settings=settings,
+        on_log=(lambda line: emit_log("diagnosing", f"[Adaption] {line}")) if progress_queue is not None else None,
+    )
+    await emit_log(
+        "diagnosing",
+        f"[Adaption] Verdict: {diag.device_name} ({int(round(diag.confidence * 100))}%) · {diag.recommended_part_number or diag.recommended_part_name or diag.fault_category}",
+    )
+    if progress_queue is not None:
+        await asyncio.sleep(2.0)
 
-    # Stage 3 & 4: Exa service manual + replacement parts (skip if needs_more_info & unknown device)
+    # Stage 3 & 4: Service manual + replacement parts
     manual = None
     part_listings = []
 
     if not (diag.needs_more_info and diag.confidence < 0.4):
-        await emit("searching_manual", {"message": f"Retrieving repair guide for {diag.device_name}"})
+        await emit("searching_manual", {"message": f"Finding repair guide for {diag.device_name}"})
         manual = await search_service_manual(
             device_name=diag.device_name,
             device_model=diag.device_model,
             fault_summary=diag.fault_summary,
             diagnosis_steps=diag.repair_steps,
             settings=settings,
+            on_log=(lambda line: emit_log_sync("searching_manual", line)) if progress_queue is not None else None,
         )
+        if progress_queue is not None:
+            await asyncio.sleep(1.0)
 
-        await emit("searching_parts", {"message": "Searching live replacement part listings"})
+        await emit("searching_parts", {"message": "Searching replacement parts"})
         part_listings = await search_part_listings(
             device_name=diag.device_name,
             device_model=diag.device_model,
             part_name=diag.recommended_part_name,
             part_number=diag.recommended_part_number,
             settings=settings,
+            on_log=(lambda line: emit_log_sync("searching_parts", line)) if progress_queue is not None else None,
         )
 
     # Stage 5: Deterministic fail-closed safety guardrails
-    await emit("guardrails", {"message": "Evaluating deterministic safety guardrails"})
+    await emit("guardrails", {"message": "Checking safety guardrails"})
     safety_status, safety_flags, needs_more_info, retake_prompt = evaluate_safety(
         transcript=transcript,
         device_name=diag.device_name,
@@ -293,7 +322,10 @@ async def _run_intake_pipeline(
         retake_prompt=diag.retake_prompt,
         hazard_indicators=diag.hazard_indicators,
     )
-
+    flag_summary = ", ".join(safety_flags[:3]) if safety_flags else "clear"
+    await emit_log("guardrails", f"POLICY     {safety_status} ({flag_summary})")
+    if progress_queue is not None:
+        await asyncio.sleep(3.0)
     cost_comparison = build_cost_comparison(part_listings, diag.estimated_device_replacement_sgd)
 
     result = IntakeResponse(

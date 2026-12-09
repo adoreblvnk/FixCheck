@@ -4,8 +4,8 @@ import base64
 import io
 import json
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-
 import httpx
 from PIL import Image, ImageOps
 
@@ -30,8 +30,8 @@ class DiagnosisResult:
     recommended_part_number: str = ""
     estimated_device_replacement_sgd: float = 1500.0
     repair_steps: list[str] = field(default_factory=list)
+    reasoning: list[str] = field(default_factory=list)
     model_used: str = ""
-
 
 _DIAGNOSIS_SYSTEM_PROMPT = """You are FixCheck's electronics repair intake diagnostic engine for small repair shops.
 Analyze all provided photos and the technician's voice/text note, then return ONLY a single valid JSON object with these exact keys:
@@ -47,7 +47,8 @@ Analyze all provided photos and the technician's voice/text note, then return ON
   "recommended_part_name": string (exact replacement part name, e.g. "Framework Laptop 13 Battery 55Wh"),
   "recommended_part_number": string (known OEM part number/SKU if applicable, e.g. "FRANBBAT01" or ""),
   "estimated_device_replacement_sgd": number (realistic SGD price to buy a replacement device in Singapore),
-  "repair_steps": array of 3-6 concise imperative steps to replace the part
+  "repair_steps": array of 3-6 concise imperative steps to replace the part,
+  "reasoning": array of 3-5 concise observations explaining what is visible in the photos/note and why you reached this diagnosis and part selection
 }
 Rules:
 - Never invent a fault if evidence is unclear; set needs_more_info=true and confidence < 0.5.
@@ -92,6 +93,7 @@ async def diagnose_intake(
     photos: list[bytes],
     transcript: str,
     settings: Settings,
+    on_log: Callable[[str], Awaitable[None]] | None = None,
 ) -> DiagnosisResult:
     if not settings.adaption_api_key.strip():
         raise DiagnosisError("ADAPTION_API_KEY is not configured.")
@@ -125,32 +127,102 @@ async def diagnose_intake(
         "temperature": 0.1,
     }
 
+    message_content = ""
+    model_used = settings.adaption_model
+    streamed_reasoning = ""
+
     try:
         async with httpx.AsyncClient(timeout=90.0) as client:
-            resp = await client.post(
-                url,
-                headers={
-                    "Authorization": f"Bearer {settings.adaption_api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
+            if on_log is not None:
+                stream_payload = {**payload, "stream": True}
+                async with client.stream(
+                    "POST",
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {settings.adaption_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=stream_payload,
+                ) as resp:
+                    if resp.status_code >= 400:
+                        err_body = (await resp.aread()).decode("utf-8", errors="replace")
+                        raise DiagnosisError(
+                            f"Adaption Labs returned HTTP {resp.status_code}: {err_body[:300]}"
+                        )
+                    ctype = (resp.headers.get("content-type") or "").lower()
+                    if "text/event-stream" in ctype:
+                        reasoning_buf = ""
+                        async for line in resp.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            raw_chunk = line[5:].strip()
+                            if not raw_chunk or raw_chunk == "[DONE]":
+                                continue
+                            try:
+                                chunk = json.loads(raw_chunk)
+                            except json.JSONDecodeError:
+                                continue
+                            if chunk.get("model"):
+                                model_used = str(chunk["model"])
+                            choices = chunk.get("choices") or []
+                            if not choices:
+                                continue
+                            delta = choices[0].get("delta") or {}
+                            rc = delta.get("reasoning_content") or delta.get("reasoning") or ""
+                            if rc:
+                                streamed_reasoning += rc
+                                reasoning_buf += rc
+                                while "\n" in reasoning_buf or len(reasoning_buf) >= 110:
+                                    if "\n" in reasoning_buf:
+                                        part, reasoning_buf = reasoning_buf.split("\n", 1)
+                                    else:
+                                        split_at = reasoning_buf.rfind(" ", 0, 110)
+                                        if split_at <= 0:
+                                            split_at = 110
+                                        part, reasoning_buf = reasoning_buf[:split_at], reasoning_buf[split_at:]
+                                    cleaned_part = part.strip()
+                                    if cleaned_part:
+                                        await on_log(cleaned_part)
+                            if delta.get("content"):
+                                message_content += str(delta["content"])
+                        if reasoning_buf.strip():
+                            await on_log(reasoning_buf.strip())
+                    else:
+                        body = json.loads((await resp.aread()).decode("utf-8"))
+                        model_used = str(body.get("model") or model_used)
+                        msg = body["choices"][0]["message"]
+                        message_content = str(msg.get("content") or "")
+                        rc = str(msg.get("reasoning_content") or msg.get("reasoning") or "").strip()
+                        if rc:
+                            streamed_reasoning = rc
+                            for rl in rc.splitlines():
+                                if rl.strip():
+                                    await on_log(rl.strip())
+            else:
+                resp = await client.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {settings.adaption_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                )
+                if resp.status_code >= 400:
+                    raise DiagnosisError(
+                        f"Adaption Labs returned HTTP {resp.status_code}: {resp.text[:300]}"
+                    )
+                body = resp.json()
+                model_used = str(body.get("model") or model_used)
+                message_content = body["choices"][0]["message"]["content"]
+    except DiagnosisError:
+        raise
     except Exception as exc:
         raise DiagnosisError(f"Adaption Labs request failed: {exc}") from exc
 
-    if resp.status_code >= 400:
-        raise DiagnosisError(
-            f"Adaption Labs returned HTTP {resp.status_code}: {resp.text[:300]}"
-        )
-
-    body = resp.json()
-    try:
-        message_content = body["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise DiagnosisError(f"Unexpected Adaption Labs response structure: {body}") from exc
+    if not message_content.strip():
+        raise DiagnosisError("Adaption Labs returned an empty diagnosis response.")
 
     data = _extract_json_object(message_content)
-
     def _as_float(val: object, default: float) -> float:
         try:
             return float(val)  # type: ignore[arg-type]
@@ -165,6 +237,14 @@ async def diagnose_intake(
     steps = data.get("repair_steps") or []
     if isinstance(steps, str):
         steps = [steps]
+    reasoning_raw = data.get("reasoning") or []
+    if isinstance(reasoning_raw, str):
+        reasoning_raw = [reasoning_raw]
+    reasoning = [str(r).strip() for r in reasoning_raw if str(r).strip()]
+
+    if on_log is not None and not streamed_reasoning and reasoning:
+        for step_reason in reasoning:
+            await on_log(step_reason)
 
     return DiagnosisResult(
         device_name=str(data.get("device_name") or "Unknown Device").strip(),
@@ -179,7 +259,8 @@ async def diagnose_intake(
         recommended_part_number=str(data.get("recommended_part_number") or "").strip(),
         estimated_device_replacement_sgd=replacement_sgd,
         repair_steps=[str(s).strip() for s in steps if str(s).strip()],
-        model_used=str(body.get("model") or settings.adaption_model),
+        reasoning=reasoning,
+        model_used=model_used,
     )
 
 

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from collections.abc import Callable
 
 import asyncio
 import re
@@ -112,11 +113,14 @@ def _search_manual_sync(
     fault_summary: str,
     diagnosis_steps: list[str],
     settings: Settings,
+    on_log: Callable[[str], None] | None = None,
 ) -> ManualReference | None:
     if not settings.exa_api_key.strip():
         raise ExaSearchError("EXA_API_KEY is not configured.")
 
     query = f"{device_name} {device_model} {fault_summary} replacement repair guide manual iFixit".strip()
+    if on_log:
+        on_log(f'[Exa] Query: "{query}"')
     try:
         exa = Exa(api_key=settings.exa_api_key)
         res = exa.search(
@@ -128,9 +132,12 @@ def _search_manual_sync(
         raise ExaSearchError(f"Exa service manual search failed: {exc}") from exc
 
     if not res.results:
+        if on_log:
+            on_log("[Exa] 0 matching repair guides")
         return None
-
-    # Prefer iFixit or official guides when present
+    if on_log:
+        domains = ", ".join(_vendor_from_url(r.url or "") for r in res.results[:3])
+        on_log(f"[Exa] Found {len(res.results)} guides ({domains})")
     ranked = sorted(
         res.results,
         key=lambda r: (
@@ -140,6 +147,8 @@ def _search_manual_sync(
         ),
     )
     top = ranked[0]
+    if on_log:
+        on_log(f"[Exa] Selected {(top.title or device_name).strip()} ({top.url})")
     text = top.text or ""
     extracted_steps = _extract_steps_from_text(text)
     steps = extracted_steps if len(extracted_steps) >= 3 else diagnosis_steps[:6]
@@ -159,6 +168,7 @@ def _search_parts_sync(
     part_name: str,
     part_number: str,
     settings: Settings,
+    on_log: Callable[[str], None] | None = None,
 ) -> list[PartListing]:
     if not settings.exa_api_key.strip():
         raise ExaSearchError("EXA_API_KEY is not configured.")
@@ -190,6 +200,9 @@ def _search_parts_sync(
     errors: list[str] = []
 
     for q, domains in queries:
+        if on_log:
+            scope = ", ".join(domains) if domains else "open web"
+            on_log(f'[Exa] Query: "{q}" [{scope}]')
         try:
             kwargs: dict = {
                 "num_results": 6,
@@ -200,8 +213,11 @@ def _search_parts_sync(
             res = exa.search(q, **kwargs)
         except Exception as exc:
             errors.append(str(exc))
+            if on_log:
+                on_log(f"[Exa] Error: {exc}")
             continue
-
+        if on_log:
+            on_log(f"[Exa] Scanned {len(res.results)} candidates")
         for item in res.results:
             url = (item.url or "").strip()
             if not url or url in seen_urls:
@@ -221,10 +237,14 @@ def _search_parts_sync(
 
             seen_urls.add(url)
             price_sgd, price_text = _extract_price(f"{title} {text}", url)
+            vendor = _vendor_from_url(url)
+            if on_log:
+                price_lbl = f"S${price_sgd:.0f}" if price_sgd is not None else (price_text or "listing")
+                on_log(f"[Exa] Matched {vendor} · {price_lbl} · {title[:68]}")
             listings.append(
                 PartListing(
                     title=title,
-                    vendor=_vendor_from_url(url),
+                    vendor=vendor,
                     url=url,
                     price_sgd=price_sgd,
                     price_text=price_text,
@@ -237,6 +257,8 @@ def _search_parts_sync(
 
     # Sort listings with real extracted prices first, then by vendor relevance
     listings.sort(key=lambda item: (0 if item.price_sgd is not None else 1, item.price_sgd or 99999.0))
+    if on_log:
+        on_log(f"[Exa] {min(len(listings), 6)} verified replacement listings")
     return listings[:6]
 
 
@@ -247,6 +269,7 @@ async def search_service_manual(
     fault_summary: str,
     diagnosis_steps: list[str],
     settings: Settings,
+    on_log: Callable[[str], None] | None = None,
 ) -> ManualReference | None:
     return await asyncio.to_thread(
         _search_manual_sync,
@@ -255,6 +278,7 @@ async def search_service_manual(
         fault_summary=fault_summary,
         diagnosis_steps=diagnosis_steps,
         settings=settings,
+        on_log=on_log,
     )
 
 
@@ -265,6 +289,7 @@ async def search_part_listings(
     part_name: str,
     part_number: str,
     settings: Settings,
+    on_log: Callable[[str], None] | None = None,
 ) -> list[PartListing]:
     return await asyncio.to_thread(
         _search_parts_sync,
@@ -273,6 +298,7 @@ async def search_part_listings(
         part_name=part_name,
         part_number=part_number,
         settings=settings,
+        on_log=on_log,
     )
 
 

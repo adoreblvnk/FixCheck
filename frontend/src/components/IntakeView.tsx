@@ -1,3 +1,4 @@
+import { CharReveal } from './CharReveal'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   createTicket,
@@ -23,13 +24,18 @@ interface PhotoAttachment {
 }
 
 const PIPELINE_STAGES: Array<{ key: IntakeStage; label: string }> = [
-  { key: 'transcribing', label: 'Transcribing' },
-  { key: 'diagnosing', label: 'Diagnosing' },
+  { key: 'transcribing', label: 'Transcribe' },
+  { key: 'diagnosing', label: 'Diagnose' },
   { key: 'searching_manual', label: 'Manual' },
   { key: 'searching_parts', label: 'Parts' },
   { key: 'guardrails', label: 'Guardrails' },
 ]
 
+function formatElapsed(ms: number | undefined): string {
+  if (ms === undefined) return ''
+  if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`
+  return `${(ms / 1000).toFixed(1)}s`
+}
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60)
   const secs = seconds % 60
@@ -60,7 +66,7 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
   const rafRef = useRef<number | null>(null)
   const timerRef = useRef<number | null>(null)
 
-  // Pipeline state
+  // Pipeline & UI state
   const [sampleLoading, setSampleLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [currentStage, setCurrentStage] = useState<IntakeStage | null>(null)
@@ -68,6 +74,14 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
     () => new Set(),
   )
   const [stageMessage, setStageMessage] = useState('')
+  const [stageDurations, setStageDurations] = useState<Record<string, number>>({})
+  const [pipelineLogs, setPipelineLogs] = useState<
+    Array<{ id: number; stage: string; message: string }>
+  >([])
+  const [rightTab, setRightTab] = useState<'logs' | 'diagnosis'>('logs')
+  const [audioDragOver, setAudioDragOver] = useState(false)
+  const [photoDragOver, setPhotoDragOver] = useState(false)
+  const [lightboxPhoto, setLightboxPhoto] = useState<PhotoAttachment | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<IntakeResponse | null>(null)
   const [addingToQueue, setAddingToQueue] = useState(false)
@@ -76,7 +90,21 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
   const retakePhotoInputRef = useRef<HTMLInputElement | null>(null)
   const audioInputRef = useRef<HTMLInputElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const logEndRef = useRef<HTMLDivElement | null>(null)
+  const logIdRef = useRef(0)
 
+  useEffect(() => {
+    if (!lightboxPhoto) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxPhoto(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightboxPhoto])
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [pipelineLogs])
   useEffect(() => {
     return () => {
       if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl)
@@ -266,15 +294,38 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
 
     setError(null)
     setSubmitting(true)
-    setCurrentStage(audioFile ? 'transcribing' : 'diagnosing')
+    setRightTab('logs')
+    setPipelineLogs([])
+    setStageDurations({})
+    const initialStage: IntakeStage = audioFile ? 'transcribing' : 'diagnosing'
+    setCurrentStage(initialStage)
     setCompletedStages(new Set())
-    setStageMessage(audioFile ? 'Transcribing voice note' : 'Analyzing intake')
+    setStageMessage(
+      audioFile ? 'Transcribing voice note' : 'Diagnosing device and fault',
+    )
 
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
 
     const stageOrder = PIPELINE_STAGES.map((s) => s.key)
+    let activeStageKey: IntakeStage = initialStage
+    let activeStageStart = performance.now()
+
+    const recordElapsed = (stageKey: IntakeStage) => {
+      const elapsed = performance.now() - activeStageStart
+      setStageDurations((prev) => ({ ...prev, [stageKey]: elapsed }))
+    }
+
+    const pushLog = (stage: string, message: string) => {
+      const clean = message.trim()
+      if (!clean) return
+      logIdRef.current += 1
+      setPipelineLogs((prev) => [
+        ...prev,
+        { id: logIdRef.current, stage, message: clean },
+      ])
+    }
 
     try {
       const intakeResult = await runIntakeStream({
@@ -283,7 +334,12 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
         photos: activePhotos.map((p) => p.file),
         signal: controller.signal,
         onEvent: (event: IntakeStageEvent) => {
+          if (event.stage === 'log') {
+            pushLog(event.log_stage || 'diagnosing', event.message || '')
+            return
+          }
           if (event.stage === 'complete') {
+            recordElapsed(activeStageKey)
             setCompletedStages(new Set(stageOrder))
             setCurrentStage('complete')
             setStageMessage('Complete')
@@ -294,6 +350,11 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
           }
           const idx = stageOrder.indexOf(event.stage)
           if (idx >= 0) {
+            if (event.stage !== activeStageKey) {
+              recordElapsed(activeStageKey)
+              activeStageKey = event.stage
+              activeStageStart = performance.now()
+            }
             setCompletedStages(new Set(stageOrder.slice(0, idx)))
             setCurrentStage(event.stage)
           }
@@ -303,6 +364,7 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
         },
       })
       setResult(intakeResult)
+      setRightTab('diagnosis')
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setError(err instanceof Error ? err.message : 'Diagnosis failed.')
@@ -375,9 +437,8 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
     <main className="page-shell intake-layout">
       <section className="panel intake-capture">
         <div className="panel-head">
-          <h1 className="panel-title">Intake</h1>
+          <CharReveal text="INTAKE" className="screen-h1" />
           <button
-            type="button"
             className="btn-ghost"
             onClick={handleLoadSample}
             disabled={sampleLoading || submitting}
@@ -386,8 +447,26 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
           </button>
         </div>
 
-        {/* Voice capture */}
-        <div className="capture-block">
+        {/* Voice capture + drag-and-drop */}
+        <div
+          className={`capture-block drop-zone ${audioDragOver ? 'is-drag-over' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault()
+            if (!submitting && !isRecording) setAudioDragOver(true)
+          }}
+          onDragLeave={() => setAudioDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setAudioDragOver(false)
+            if (submitting || isRecording) return
+            const dropped = Array.from(e.dataTransfer.files).find(
+              (f) =>
+                f.type.startsWith('audio/') ||
+                /\.(m4a|mp3|wav|webm|ogg)$/i.test(f.name),
+            )
+            if (dropped) attachAudioFile(dropped)
+          }}
+        >
           <div className="voice-controls">
             <button
               type="button"
@@ -424,6 +503,10 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
               }}
             />
           </div>
+
+          {!audioFile && !isRecording && (
+            <span className="drop-hint mono">Drop audio file here</span>
+          )}
 
           {isRecording && (
             <div className="waveform" aria-label="Recording level">
@@ -464,8 +547,30 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
           )}
         </div>
 
-        {/* Photos */}
-        <div className="capture-block">
+        {/* Photos + drag-and-drop */}
+        <div
+          className={`capture-block drop-zone ${photoDragOver ? 'is-drag-over' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault()
+            if (!submitting) setPhotoDragOver(true)
+          }}
+          onDragLeave={() => setPhotoDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setPhotoDragOver(false)
+            if (submitting) return
+            const dt = new DataTransfer()
+            for (const f of Array.from(e.dataTransfer.files)) {
+              if (
+                f.type.startsWith('image/') ||
+                /\.(jpe?g|png|webp|heic)$/i.test(f.name)
+              ) {
+                dt.items.add(f)
+              }
+            }
+            if (dt.files.length > 0) appendPhotos(dt.files)
+          }}
+        >
           <div className="photo-actions">
             <button
               type="button"
@@ -475,11 +580,11 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
             >
               Add photos
             </button>
-            {photos.length > 0 && (
-              <span className="mono text-dim">
-                {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
-              </span>
-            )}
+            <span className="mono text-dim">
+              {photos.length > 0
+                ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`
+                : 'Drop photos here'}
+            </span>
             <input
               ref={photoInputRef}
               type="file"
@@ -498,11 +603,21 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
             <div className="photo-strip">
               {photos.map((photo) => (
                 <div key={photo.id} className="photo-thumb">
-                  <img src={photo.previewUrl} alt={photo.file.name} />
+                  <button
+                    type="button"
+                    className="thumb-open"
+                    onClick={() => setLightboxPhoto(photo)}
+                    aria-label={`Inspect ${photo.file.name}`}
+                  >
+                    <img src={photo.previewUrl} alt={photo.file.name} />
+                  </button>
                   <button
                     type="button"
                     className="thumb-remove"
-                    onClick={() => removePhoto(photo.id)}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      removePhoto(photo.id)
+                    }}
                     disabled={submitting}
                     aria-label={`Remove ${photo.file.name}`}
                   >
@@ -538,30 +653,6 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
           </button>
         </div>
 
-        {/* Live SSE Progress Bar */}
-        {submitting && (
-          <div className="stage-progress" role="status" aria-live="polite">
-            <div className="stage-steps">
-              {PIPELINE_STAGES.map((step) => {
-                const isDone = completedStages.has(step.key)
-                const isActive = currentStage === step.key
-                return (
-                  <div
-                    key={step.key}
-                    className={`stage-step ${isDone ? 'is-done' : ''} ${isActive ? 'is-active' : ''}`}
-                  >
-                    <span className="stage-bar" />
-                    <span className="stage-label mono">{step.label}</span>
-                  </div>
-                )
-              })}
-            </div>
-            {stageMessage && (
-              <p className="stage-message mono">{stageMessage}</p>
-            )}
-          </div>
-        )}
-
         {error && (
           <div className="error-banner" role="alert">
             {error}
@@ -569,13 +660,104 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
         )}
       </section>
 
-      {/* Diagnosis Result Surface */}
+      {/* Right Surface: Two-Tab Panel (LOGS | DIAGNOSIS) */}
       <section className="panel intake-result">
-        {!result ? (
+        <div className="panel-tabs" role="tablist" aria-label="Intake output">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightTab === 'logs'}
+            className={`panel-tab mono ${rightTab === 'logs' ? 'is-active' : ''}`}
+            onClick={() => setRightTab('logs')}
+          >
+            <span>Logs</span>
+            {submitting && <span className="status-dot is-accent" />}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightTab === 'diagnosis'}
+            className={`panel-tab mono ${rightTab === 'diagnosis' ? 'is-active' : ''}`}
+            onClick={() => setRightTab('diagnosis')}
+          >
+            <span>Diagnosis</span>
+            {result && !submitting && <span className="status-dot is-ok" />}
+          </button>
+        </div>
+
+        {rightTab === 'logs' ? (
+          <div className="cli-window pipeline-cli">
+            <div className="cli-chrome">
+              <div className="cli-chrome-left">
+                <span className="cli-dots" aria-hidden="true">
+                  <span className="cli-dot" />
+                  <span className="cli-dot" />
+                  <span className="cli-dot" />
+                </span>
+                <span className="cli-chrome-title mono">
+                  {submitting ? 'INTAKE PIPELINE · LIVE' : 'INTAKE PIPELINE'}
+                </span>
+              </div>
+            </div>
+
+            <div className="cli-body pipeline-cli-body">
+              <div className="stage-steps" role="status" aria-live="polite">
+                {PIPELINE_STAGES.map((step) => {
+                  const isDone = completedStages.has(step.key)
+                  const isActive = currentStage === step.key
+                  const dur = stageDurations[step.key]
+                  return (
+                    <div
+                      key={step.key}
+                      className={`stage-step ${isDone ? 'is-done' : ''} ${isActive ? 'is-active' : ''}`}
+                    >
+                      <span className="stage-bar" />
+                      <div className="stage-label-row mono">
+                        <span className="stage-label">{step.label}</span>
+                        {dur !== undefined && (
+                          <span className="stage-dur">{formatElapsed(dur)}</span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="pipeline-log-stream mono">
+                {pipelineLogs.length === 0 ? (
+                  <div className="pipeline-log-line">
+                    <span className="pipeline-stage-tag">READY</span>
+                    <span>
+                      {submitting
+                        ? stageMessage || 'Starting intake pipeline…'
+                        : 'Run diagnosis to stream live reasoning and search logs.'}
+                    </span>
+                  </div>
+                ) : (
+                  pipelineLogs.map((entry) => (
+                    <div key={entry.id} className="pipeline-log-line">
+                      <span className="pipeline-stage-tag">
+                        {entry.stage.replace('searching_', '').toUpperCase()}
+                      </span>
+                      <span>{entry.message}</span>
+                    </div>
+                  ))
+                )}
+                {submitting && (
+                  <div className="pipeline-log-cursor">
+                    <span className="status-dot is-accent" />
+                    <span>{stageMessage}</span>
+                  </div>
+                )}
+                <div ref={logEndRef} />
+              </div>
+            </div>
+          </div>
+        ) : !result ? (
           <div className="empty-state">
             <p className="empty-title">Ready for intake</p>
             <p className="empty-sub">
-              Record a voice note, attach photos, or load a sample to diagnose.
+              Record or drop audio and photos, or load a sample to diagnose.
             </p>
           </div>
         ) : (
@@ -637,18 +819,6 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
                 </span>
               </div>
             </div>
-
-            {result.safety_flags.length > 0 && (
-              <div className="flag-list">
-                {result.safety_flags.map((flag, idx) => (
-                  <span key={idx} className="flag-chip mono">
-                    {flag}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Transcript */}
             {result.transcript && (
               <div className="sub-surface">
                 <span className="section-kicker mono">TRANSCRIPT</span>
@@ -776,6 +946,38 @@ export function IntakeView({ onTicketCreated }: IntakeViewProps) {
           </div>
         )}
       </section>
+
+      {/* Photo Lightbox Modal */}
+      {lightboxPhoto && (
+        <div
+          className="photo-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightboxPhoto.file.name}
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <div
+            className="photo-lightbox-dialog"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="photo-lightbox-head">
+              <span className="mono">{lightboxPhoto.file.name}</span>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setLightboxPhoto(null)}
+              >
+                Close
+              </button>
+            </div>
+            <img
+              src={lightboxPhoto.previewUrl}
+              alt={lightboxPhoto.file.name}
+              className="photo-lightbox-img"
+            />
+          </div>
+        </div>
+      )}
     </main>
   )
 }
